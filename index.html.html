@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Khaedehara Service • TikTok LIVE Overlay (9:16)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Poppins:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            iceBg: '#f8fafc',
+            skySoft: '#eff6ff',
+            skyBorder: '#bae6fd',
+            blueCalm: '#0284c7',
+            blueDeep: '#0f172a',
+            slateCalm: '#334155',
+          },
+          fontFamily: {
+            inter: ['Inter', 'sans-serif'],
+            poppins: ['Poppins', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    .bg-checkerboard {
+      background-color: #e2e8f0;
+      background-image:
+        linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+        linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+      background-size: 28px 28px;
+      background-position: 0 0, 0 14px, 14px -14px, -14px 0px;
+    }
+    .bg-game-grid {
+      background-color: #f1f5f9;
+      background-image:
+        radial-gradient(circle at 50% 45%, rgba(2, 132, 199, 0.12) 0%, rgba(248, 250, 252, 0.95) 72%),
+        linear-gradient(rgba(2, 132, 199, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(2, 132, 199, 0.08) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+    }
+    .bg-chroma-green { background-color: #00b140; }
+    .calm-card {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1.5px solid #bae6fd;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      backdrop-filter: blur(8px);
+      color: #0f172a;
+    }
+    #overlay-stage-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    #overlay-frame {
+      width: 1080px;
+      height: 1920px;
+      transform-origin: center center;
+      flex-shrink: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #f8fafc;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+    }
+    body.fullscreen-capture #control-panel { display: none !important; }
+    body.fullscreen-capture #preview-pane { width: 100vw !important; height: 100vh !important; padding: 0 !important; background: transparent !important; }
+    body.fullscreen-capture #overlay-frame { box-shadow: none !important; }
+    body.transparent-body { background: transparent !important; }
+    @keyframes eqPulse { 0%, 100% { height: 28%; } 50% { height: 95%; } }
+    .eq-bar { animation: eqPulse 0.9s ease-in-out infinite; }
+    .eq-bar:nth-child(2) { animation-delay: 0.2s; }
+    .eq-bar:nth-child(3) { animation-delay: 0.4s; }
+    .eq-bar:nth-child(4) { animation-delay: 0.1s; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row bg-slate-950 text-white">
+
+  <div id="toast-box" class="fixed top-4 right-4 z-[9999] hidden items-center gap-2 rounded-xl bg-sky-600 border border-sky-200 px-4 py-2.5 text-sm font-semibold text-white shadow-2xl">
+    <span id="toast-text">Tersimpan!</span>
+  </div>
+
+  <button id="show-controls-btn" onclick="toggleFullscreenMode()" class="fixed top-3 left-3 z-[9998] hidden items-center gap-2 rounded-xl bg-white/95 hover:bg-sky-50 border border-sky-300 px-3.5 py-2 text-xs font-bold text-slate-900 shadow-xl cursor-pointer">
+    <span>Buka Panel Kontrol</span>
+  </button>
+
+  <main id="preview-pane" class="relative flex-1 flex flex-col items-center justify-center p-3 sm:p-5 h-[68vh] lg:h-screen bg-slate-950 overflow-hidden">
+    <div id="preview-quick-bar" class="mb-2 flex flex-wrap items-center justify-center gap-2 z-20">
+      <span class="px-2.5 py-1 rounded-full bg-slate-900 border border-sky-400/30 text-[11px] font-semibold text-sky-200">
+        9:16 Preview • 1080 × 1920 • Putih Biru
+      </span>
+      <button onclick="setGameplayMode('grid')" id="qb-grid" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer bg-sky-600 border-sky-200 text-white">Grid Game</button>
+      <button onclick="setGameplayMode('chroma')" id="qb-chroma" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer bg-slate-900 border-white/15 text-sky-200">Chroma Hijau</button>
+      <button onclick="setGameplayMode('transparent')" id="qb-transparent" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer bg-slate-900 border-white/15 text-sky-200">Transparan</button>
+      <button onclick="toggleFullscreenMode()" class="px-3 py-1 rounded-lg bg-sky-200 hover:bg-white text-slate-950 text-[11px] font-extrabold cursor-pointer">Mode Capture</button>
+    </div>
+
+    <div id="overlay-stage-wrapper">
+      <div id="overlay-frame">
+        <!-- TOP PROMO BANNER (4 rows + Komen/DM) -->
+        <header id="ov-header" class="relative w-full h-[430px] shrink-0 px-8 pt-6 pb-8 flex flex-col justify-between bg-gradient-to-b from-sky-100 via-white to-sky-50 border-b-4 border-sky-500 text-slate-900">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <span class="px-4 py-1.5 rounded-xl bg-sky-600 text-white font-poppins font-extrabold text-[22px] tracking-wider">LIVE</span>
+              <span class="px-4 py-1.5 rounded-xl bg-white border border-sky-200 font-semibold text-[22px] text-slate-700">@paujoki</span>
+            </div>
+            <span class="px-4 py-1.5 rounded-xl bg-sky-900 text-sky-100 font-poppins font-bold text-[20px]">PROMO EKSPLORE MAP</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 my-2">
+            <div class="calm-card rounded-2xl px-6 py-3 flex items-center justify-between">
+              <span class="font-poppins font-bold text-[24px] text-slate-800">All Fontaine</span>
+              <span class="font-mono font-extrabold text-[26px] text-sky-700">350k</span>
+            </div>
+            <div class="calm-card rounded-2xl px-6 py-3 flex items-center justify-between">
+              <span class="font-poppins font-bold text-[24px] text-slate-800">All Natlan</span>
+              <span class="font-mono font-extrabold text-[26px] text-sky-700">350k</span>
+            </div>
+            <div class="calm-card rounded-2xl px-6 py-3 flex items-center justify-between">
+              <span class="font-poppins font-bold text-[24px] text-slate-800">All Nodkrai</span>
+              <span class="font-mono font-extrabold text-[26px] text-sky-700">300k</span>
+            </div>
+            <div class="calm-card rounded-2xl px-6 py-3 flex items-center justify-between">
+              <span class="font-poppins font-bold text-[24px] text-slate-800">All Snezhnaya</span>
+              <span class="font-mono font-extrabold text-[26px] text-sky-700">300k</span>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-sky-700 text-white py-2.5 px-6 text-center font-poppins font-bold text-[24px] tracking-wide shadow">
+            Komen atau DM untuk Tanya • WA 0878-6522-4611
+          </div>
+        </header>
+
+        <!-- MIDDLE GAMEPLAY AREA -->
+        <section id="ov-gameplay-area" class="relative w-full h-[880px] shrink-0 bg-game-grid border-x-[6px] border-sky-200 flex items-center justify-center">
+          <div id="gameplay-placeholder-label" class="rounded-3xl bg-white/85 border border-sky-200 px-10 py-7 text-center text-slate-800 shadow-lg">
+            <div class="font-poppins font-extrabold text-[34px] text-sky-800">AREA GAMEPLAY (1080 × 880)</div>
+            <div class="text-[22px] text-slate-600 mt-1">Ganti ke Chroma Hijau atau Transparan untuk TikTok Live Studio</div>
+          </div>
+        </section>
+
+        <!-- LOWER FOOTER WITH RIGHT-ALIGNED ANTRIAN JOKI -->
+        <footer id="ov-footer" class="relative w-full h-[610px] shrink-0 px-7 pt-6 pb-20 flex flex-col justify-between bg-gradient-to-t from-sky-100 via-white to-sky-50 border-t-4 border-sky-500 text-slate-900">
+          <div class="grid grid-cols-12 gap-5 h-full">
+            <div class="col-span-4 flex flex-col gap-4">
+              <div class="calm-card rounded-3xl p-5 flex-1 flex flex-col justify-between">
+                <div class="text-xs font-bold uppercase tracking-wider text-sky-700">Now Playing</div>
+                <div class="font-poppins font-bold text-[24px] text-slate-900">Genshin OST • Lofi</div>
+                <div class="flex items-end gap-1.5 h-8">
+                  <span class="eq-bar w-2 bg-sky-600 rounded-full"></span>
+                  <span class="eq-bar w-2 bg-sky-500 rounded-full"></span>
+                  <span class="eq-bar w-2 bg-sky-700 rounded-full"></span>
+                  <span class="eq-bar w-2 bg-sky-400 rounded-full"></span>
+                </div>
+              </div>
+              <div class="calm-card rounded-3xl p-5">
+                <div class="text-xs font-bold uppercase tracking-wider text-sky-700">Durasi Live</div>
+                <div id="ov-timer" class="font-mono font-extrabold text-[36px] text-slate-900">01:26:17</div>
+              </div>
+            </div>
+
+            <div class="col-span-4 calm-card rounded-3xl p-5 flex flex-col">
+              <div class="font-poppins font-extrabold text-[22px] text-sky-900 border-b border-sky-200 pb-2 mb-3 text-center">TOP LIKE</div>
+              <div class="space-y-2.5 text-[20px] font-semibold">
+                <div class="flex justify-between"><span>1. Aurora</span><span class="text-sky-700 font-mono">13,558</span></div>
+                <div class="flex justify-between"><span>2. Via</span><span class="text-sky-700 font-mono">5,983</span></div>
+                <div class="flex justify-between"><span>3. Khalid</span><span class="text-sky-700 font-mono">854</span></div>
+              </div>
+            </div>
+
+            <div class="col-span-4 calm-card rounded-3xl p-5 flex flex-col">
+              <div class="font-poppins font-extrabold text-[22px] text-sky-900 border-b-2 border-sky-500 pb-2 mb-3 text-center">ANTRIAN JOKI</div>
+              <ul id="ov-queue-list" class="space-y-2.5 text-[20px] font-semibold text-slate-800 flex-1 overflow-y-auto"></ul>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </main>
+
+  <aside id="control-panel" class="w-full lg:w-[390px] bg-slate-900 border-t lg:border-t-0 lg:border-l border-sky-500/20 p-5 flex flex-col gap-4 h-[32vh] lg:h-screen overflow-y-auto">
+    <div class="flex items-center justify-between">
+      <h2 class="font-poppins font-bold text-lg text-sky-200">Kelola Antrian & Overlay</h2>
+      <button onclick="downloadSelfHTML()" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold cursor-pointer">Unduh HTML</button>
+    </div>
+
+    <div class="flex gap-2">
+      <input id="inp-job" type="text" placeholder="Job (misal: Natlan 4 Area)" class="flex-1 rounded-xl bg-slate-800 border border-sky-500/30 px-3 py-2 text-sm text-white" />
+      <input id="inp-user" type="text" placeholder="Customer" class="w-28 rounded-xl bg-slate-800 border border-sky-500/30 px-3 py-2 text-sm text-white" />
+      <button onclick="addQueueItem()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-sm font-bold cursor-pointer">+</button>
+    </div>
+
+    <div id="ctrl-queue-list" class="space-y-2"></div>
+  </aside>
+
+  <script>
+    let queueItems = [
+      { job: 'Natlan 4 Area', customer: 'Nae', status: 'PROSES' },
+      { job: 'Snezhnaya 7.2', customer: 'cailinn', status: 'ANTRI' },
+      { job: '2 Quest Sumeru', customer: 'iDann', status: 'LUNAS' },
+    ];
+    let seconds = 5177;
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-text').textContent = msg;
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+        box.classList.remove('flex');
+      }, 2200);
+    }
+
+    function renderQueue() {
+      const ovList = document.getElementById('ov-queue-list');
+      const ctrlList = document.getElementById('ctrl-queue-list');
+      ovList.innerHTML = queueItems.map(item => `
+        <li class="flex items-start justify-between gap-2 rounded-xl bg-sky-50 border border-sky-200 px-3 py-2">
+          <span>- ${item.job} (${item.customer})</span>
+          <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-sky-700 text-white shrink-0">${item.status}</span>
+        </li>
+      `).join('');
+
+      ctrlList.innerHTML = queueItems.map((item, idx) => `
+        <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-xs">
+          <div class="truncate"><b>${item.job}</b> <span class="text-sky-300">(${item.customer})</span></div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="cycleStatus(${idx})" class="px-2 py-1 rounded bg-sky-700 text-white font-bold cursor-pointer">${item.status}</button>
+            <button onclick="removeQueueItem(${idx})" class="px-2 py-1 rounded bg-rose-700 text-white font-bold cursor-pointer">x</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addQueueItem() {
+      const job = document.getElementById('inp-job').value.trim();
+      const customer = document.getElementById('inp-user').value.trim() || 'Client';
+      if (!job) return;
+      queueItems.push({ job, customer, status: 'LUNAS' });
+      document.getElementById('inp-job').value = '';
+      document.getElementById('inp-user').value = '';
+      renderQueue();
+      showToast('Antrian ditambahkan');
+    }
+
+    function cycleStatus(idx) {
+      const order = ['PROSES', 'ANTRI', 'LUNAS', 'SELESAI'];
+      const cur = order.indexOf(queueItems[idx].status);
+      queueItems[idx].status = order[(cur + 1) % order.length];
+      renderQueue();
+    }
+
+    function removeQueueItem(idx) {
+      queueItems.splice(idx, 1);
+      renderQueue();
+      showToast('Antrian dihapus');
+    }
+
+    function setGameplayMode(mode) {
+      const area = document.getElementById('ov-gameplay-area');
+      const label = document.getElementById('gameplay-placeholder-label');
+      area.classList.remove('bg-game-grid', 'bg-chroma-green', 'bg-checkerboard');
+      if (mode === 'grid') {
+        area.classList.add('bg-game-grid');
+        label.style.display = 'block';
+      } else if (mode === 'chroma') {
+        area.classList.add('bg-chroma-green');
+        label.style.display = 'none';
+      } else {
+        area.classList.add('bg-checkerboard');
+        label.style.display = 'none';
+      }
+    }
+
+    function toggleFullscreenMode() {
+      document.body.classList.toggle('fullscreen-capture');
+      const active = document.body.classList.contains('fullscreen-capture');
+      document.getElementById('show-controls-btn').classList.toggle('hidden', !active);
+      document.getElementById('show-controls-btn').classList.toggle('flex', active);
+      scaleOverlay();
+    }
+
+    function scaleOverlay() {
+      const pane = document.getElementById('preview-pane');
+      const frame = document.getElementById('overlay-frame');
+      const bar = document.getElementById('preview-quick-bar');
+      const availW = pane.clientWidth - 24;
+      const availH = pane.clientHeight - (document.body.classList.contains('fullscreen-capture') ? 12 : (bar.offsetHeight + 24));
+      const scale = Math.min(availW / 1080, availH / 1920, 1);
+      frame.style.transform = `scale(${Math.max(scale, 0.15)})`;
+    }
+
+    function downloadSelfHTML() {
+      const blob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'khaedehara-overlay-putih-biru.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File HTML terunduh');
+    }
+
+    setInterval(() => {
+      seconds++;
+      const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+      const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+      const s = String(seconds % 60).padStart(2, '0');
+      document.getElementById('ov-timer').textContent = `${h}:${m}:${s}`;
+    }, 1000);
+
+    window.addEventListener('resize', scaleOverlay);
+    renderQueue();
+    scaleOverlay();
+  </script>
+</body>
+</html>
